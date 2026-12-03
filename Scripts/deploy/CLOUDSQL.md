@@ -11,25 +11,41 @@ connects to Cloud SQL.
 | Access | Public IP, authorized `/32` per person, SSL required |
 | Cost | ~$9/month prorated, from the GCP trial credit |
 
-## One-time setup (GCP owner)
+## Setup order
 
 Run from the repo root with `bash` (files committed through the GitHub API are not marked executable).
 
+**1. Owner (Norah), once:** grant teammates the roles the scripts need, then create the instance.
+
 ```bash
 gcloud config set project <PROJECT_ID>
+bash Scripts/deploy/grant_team_access.sh grant <email1> <email2> <email3>
 bash Scripts/deploy/create_cloudsql.sh            # prompts for root password; prints public IP
-bash Scripts/deploy/authorize_ip.sh add <ip>      # once per teammate
-bash Scripts/deploy/add_db_user.sh <username>     # once per teammate; they type their own password
 ```
+
+`grant_team_access.sh` gives `roles/cloudsql.admin` and `roles/browser` on the project and
+`roles/storage.objectViewer` on the bucket. It deliberately does not give `roles/owner`.
+
+**2. Each teammate, on their own machine, after the grant:**
+
+```bash
+gcloud auth login                                  # the same Google account the owner granted
+gcloud config set project <PROJECT_ID>
+bash Scripts/deploy/authorize_ip.sh add-me         # authorizes your current public IP
+bash Scripts/deploy/add_db_user.sh <username>      # you type your own password
+```
+
+Only the owner runs `create_cloudsql.sh` (it enables an API, which needs owner rights).
 
 `authorize_ip.sh` merges into the existing list. Do not use
 `gcloud sql instances patch --authorized-networks` by hand: it replaces the whole
-list and locks everyone else out. `0.0.0.0/0` is refused.
+list and locks everyone else out. `0.0.0.0/0` is refused. If two people run it at the
+same moment, one change can overwrite the other; run `authorize_ip.sh list` afterwards.
 
 ## Connecting with MySQL Workbench (each teammate)
 
-1. Send the GCP owner your public IP (search "what is my IP"). If it changes
-   (new Wi-Fi, campus vs. home), ask for `authorize_ip.sh add` again.
+1. Your IP must be authorized (step 2 above). If it changes (new Wi-Fi, campus vs.
+   home), run `authorize_ip.sh add-me` again.
 2. New connection: Hostname = instance public IP (shared privately), Port = 3306,
    Username = your own user, Default Schema = `ev_oltp`.
 3. SSL tab: Use SSL = **Require**.
@@ -44,5 +60,6 @@ is generally fine for this use.
 bash Scripts/deploy/teardown_cloudsql.sh          # asks you to type the instance name
 ```
 
-Deletes the instance and all data. The DDL is in `Scripts/sql/` and the raw data
-is in GCS, so it can be rebuilt.
+This deletes the instance and all data. The DDL is in `Scripts/sql/` and the raw data
+is in GCS, so it can be rebuilt. Then remove teammates' roles:
+`bash Scripts/deploy/grant_team_access.sh revoke <emails>`.
