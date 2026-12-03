@@ -16,7 +16,7 @@ mode with GTID enforcement (Cloud SQL's settings), using CSVs produced by
 ## Load the shared Cloud SQL database
 
 0. Optional but recommended, Cloud Shell: check the snapshot fits the schema first.
-   `gcloud storage cp -r gs://cnde-ev-raw-group3/clean/2026-11-26 /tmp/snap && python3 Scripts/load/preflight_clean_csv.py /tmp/snap`
+   `mkdir -p /tmp/snap && gcloud storage cp "gs://cnde-ev-raw-group3/clean/2026-11-26/*.csv" /tmp/snap/ && python3 Scripts/load/preflight_clean_csv.py /tmp/snap`
 1. Workbench: open and run `01_ddl.sql` (first time only), then `02_staging.sql`.
 2. Cloud Shell, repo root: `bash Scripts/load/import_clean_from_gcs.sh 2026-11-26`
 3. Workbench: run `03_load.sql`. Check the header grid (all `OK`), the unmapped-codes grid
