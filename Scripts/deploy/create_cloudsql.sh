@@ -6,12 +6,16 @@
 # Then:   bash Scripts/deploy/authorize_ip.sh add <teammate-ip>   (once per person)
 #         bash Scripts/deploy/add_db_user.sh <username>           (once per person)
 #
-# Who runs it: the GCP platform owner (Norah). Needs Cloud SQL Admin on the project.
+# Who can run it: anyone granted roles/cloudsql.admin by grant_team_access.sh.
 set -euo pipefail
 source "$(dirname "$0")/_cloudsql_common.sh"
 
-log "Project ${PROJECT_ID}: enabling the Cloud SQL Admin API (no-op if already on)."
-"${GCLOUD[@]}" services enable sqladmin.googleapis.com
+# grant_team_access.sh enables the API with owner rights. Teammates usually can't enable
+# APIs, so a failure here is fine as long as the API is already on (the create below fails
+# with a clear error if it isn't).
+log "Project ${PROJECT_ID}: making sure the Cloud SQL Admin API is enabled."
+"${GCLOUD[@]}" services enable sqladmin.googleapis.com 2>/dev/null \
+  || log "Could not enable the API (needs owner rights); continuing, assuming it's already on."
 
 if instance_exists; then
   log "Instance ${INSTANCE} already exists; skipping create."
@@ -44,5 +48,9 @@ create_database_if_missing "${DB_NAME}"
 
 PUBLIC_IP="$("${GCLOUD[@]}" sql instances describe "${INSTANCE}" \
   --format='value(ipAddresses[0].ipAddress)')"
+SERVICE_ACCOUNT="$("${GCLOUD[@]}" sql instances describe "${INSTANCE}" \
+  --format='value(serviceAccountEmailAddress)')"
 log "Done. Public IP: ${PUBLIC_IP}  (share privately; never commit it to the public repo)"
+log "Instance service account: ${SERVICE_ACCOUNT}"
+log "  Send it to the data bucket's owner to grant roles/storage.objectViewer on the bucket."
 log "No networks are authorized yet. Next: authorize_ip.sh add <ip> for each teammate."
