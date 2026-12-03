@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Give teammates the GCP roles they need to run the Cloud SQL scripts themselves,
 # so day-to-day changes (adding your IP, creating your DB user) don't wait on the owner.
-# Run by the project owner (Norah), once. Re-running is safe: IAM bindings are idempotent.
+# Run by the owner of the Cloud SQL project, once. Re-running is safe: IAM bindings are idempotent.
 # This is the only script teammates can't run: changing IAM needs owner rights, by design.
 #
 # Usage:  bash Scripts/deploy/grant_team_access.sh grant  a@uchicago.edu b@uchicago.edu ...
@@ -11,11 +11,12 @@
 # bucket and the ingestion workflow's identity. These roles cover only what the scripts need:
 #   roles/cloudsql.admin        on the project: instances, authorized networks, DB users
 #   roles/browser               on the project: see it in the console project picker
-#   roles/storage.objectViewer  on the bucket:  read raw/ and clean/ (loader, Bronze)
+#   roles/storage.objectViewer  on BUCKET, only if BUCKET is set and lives in a project you own.
+#     The raw-data bucket is in Part A's project, so its owner grants that access separately.
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null || true)}"
-BUCKET="${BUCKET:-cnde-ev-raw-group3}"
+BUCKET="${BUCKET:-}"   # e.g. BUCKET=cnde-ev-raw-group3, only if you own it
 PROJECT_ROLES=(roles/cloudsql.admin roles/browser)
 BUCKET_ROLES=(roles/storage.objectViewer)
 
@@ -53,6 +54,7 @@ for email in "$@"; do
       || { [[ "${VERB}" == remove ]] && echo "  (${role} was not bound)" && continue; exit 1; }
     echo "  ${role} on project ${PROJECT_ID}"
   done
+  [[ -n "${BUCKET}" ]] || continue
   for role in "${BUCKET_ROLES[@]}"; do
     gcloud storage buckets "${VERB}-iam-policy-binding" "gs://${BUCKET}" \
       --member="user:${email}" --role="${role}" --quiet >/dev/null \

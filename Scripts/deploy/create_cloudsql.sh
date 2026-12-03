@@ -48,5 +48,9 @@ create_database_if_missing "${DB_NAME}"
 
 PUBLIC_IP="$("${GCLOUD[@]}" sql instances describe "${INSTANCE}" \
   --format='value(ipAddresses[0].ipAddress)')"
+SERVICE_ACCOUNT="$("${GCLOUD[@]}" sql instances describe "${INSTANCE}" \
+  --format='value(serviceAccountEmailAddress)')"
 log "Done. Public IP: ${PUBLIC_IP}  (share privately; never commit it to the public repo)"
+log "Instance service account: ${SERVICE_ACCOUNT}"
+log "  Send it to the data bucket's owner to grant roles/storage.objectViewer on the bucket."
 log "No networks are authorized yet. Next: authorize_ip.sh add <ip> for each teammate."
