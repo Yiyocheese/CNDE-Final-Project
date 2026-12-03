@@ -32,3 +32,22 @@ K1 email sent: _date_. Paste answers when received.
 | 6 | What may live in the public repo | | |
 | 7 | Packaged Tableau workbook + recorded demo = "live dashboard"? | | |
 | 8 | Which rubric weights apply (Sec. 7 vs. Sec. 8) | | |
+
+## D-004 OLTP engine and hosting: MySQL 8.4 on Cloud SQL — DECIDED 2026-12-02 (team)
+Replaces the plan's local PostgreSQL. Read "PostgreSQL" in the 3-Week MVP Plan as MySQL.
+
+| Aspect | Choice | Why |
+|---|---|---|
+| Engine | MySQL 8.4 (InnoDB) | Approved alternative in the spec (B. Core Relational Store); team uses MySQL Workbench. 8.4 not 8.0: Cloud SQL bills extended support for 8.0 from 2027-01-01 |
+| Shared dev database | Cloud SQL `cnde-ev-oltp`: Enterprise edition, `db-f1-micro`, us-central1, zonal, 10 GB, SSL required, public IP with per-person `/32` authorized networks, deletion protection | One database everyone can query; ~$9/month prorated from Part B's trial credit (team-approved exception to the free-first rule) |
+| Projects | Instance in Part B's GCP project (owner: Avinash); data stays in Part A's bucket `gs://cnde-ev-raw-group3` | Avoids blocking on cross-project IAM for every step; the instance service account has read-only access to the bucket |
+| Team access | `roles/cloudsql.admin` + `roles/browser` per teammate (`Scripts/deploy/grant_team_access.sh`), never `roles/owner`; one MySQL user each | Teammates self-serve IPs and users; only the owner can change IAM |
+| Reproduction and CI | Local `mysql:8.4` container runs the same `Scripts/sql/` files; CI never connects to Cloud SQL | Graders reproduce on their own free accounts |
+| Teardown | `teardown_cloudsql.sh` after the video (12/9), then `grant_team_access.sh revoke` | A stopped instance still bills disk and IP |
+
+## D-005 OLTP load design — DECIDED 2026-12-02 (Part B)
+Clean CSVs from a **dated** `clean/YYYY-MM-DD/` folder (never `latest/`) → `gcloud sql import csv`
+into text staging (`ev_stage`) → `03_load.sql` checks every header, maps codes to surrogate keys,
+and upserts in one transaction → `04_assertions.sql`. Idempotent (a rerun changes nothing);
+upsert-only (rows that vanish upstream are not deleted; rebuild with `01_ddl.sql`).
+First load: snapshot 2026-11-26, 312,353 rows, all checks passed. Evidence: `Docs/oltp_load_report.md`.
