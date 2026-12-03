@@ -5,7 +5,8 @@ header or column-order drift, Windows line endings, values longer than the DDL a
 codes with no lookup row, and out-of-range numbers. Standard library only.
 
 Usage (Cloud Shell, repo root):
-    gcloud storage cp -r gs://cnde-ev-raw-group3/clean/2026-11-26 /tmp/snap
+    mkdir -p /tmp/snap
+    gcloud storage cp "gs://cnde-ev-raw-group3/clean/2026-11-26/*.csv" /tmp/snap/
     python3 Scripts/load/preflight_clean_csv.py /tmp/snap
 """
 
