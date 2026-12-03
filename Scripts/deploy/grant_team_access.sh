@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Give teammates the GCP roles they need to run the Cloud SQL scripts themselves,
 # so day-to-day changes (adding your IP, creating your DB user) don't wait on the owner.
-# Run by the project owner (Norah). Re-running is safe: IAM bindings are idempotent.
+# Run by the project owner (Norah), once. Re-running is safe: IAM bindings are idempotent.
+# This is the only script teammates can't run: changing IAM needs owner rights, by design.
 #
 # Usage:  bash Scripts/deploy/grant_team_access.sh grant  a@uchicago.edu b@uchicago.edu ...
 #         bash Scripts/deploy/grant_team_access.sh revoke a@uchicago.edu ...   (final teardown)
@@ -33,7 +34,15 @@ for email in "$@"; do
   fi
 done
 
-if [[ "${ACTION}" == "grant" ]]; then VERB=add; else VERB=remove; fi
+if [[ "${ACTION}" == "grant" ]]; then
+  VERB=add
+  # Enabling an API needs owner rights, so do it here, once, so that any teammate can
+  # run create_cloudsql.sh afterwards.
+  echo "Enabling the Cloud SQL Admin API on ${PROJECT_ID} (no-op if already on)."
+  gcloud services enable sqladmin.googleapis.com --project="${PROJECT_ID}" --quiet
+else
+  VERB=remove
+fi
 
 for email in "$@"; do
   echo "${ACTION}: ${email}"

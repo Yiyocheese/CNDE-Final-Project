@@ -15,18 +15,24 @@ connects to Cloud SQL.
 
 Run from the repo root with `bash` (files committed through the GitHub API are not marked executable).
 
-**1. Owner (Norah), once:** grant teammates the roles the scripts need, then create the instance.
+**1. Owner (Norah), once:** grant the team access. This also enables the Cloud SQL API.
 
 ```bash
 gcloud config set project <PROJECT_ID>
 bash Scripts/deploy/grant_team_access.sh grant <email1> <email2> <email3>
+```
+
+It gives `roles/cloudsql.admin` and `roles/browser` on the project and
+`roles/storage.objectViewer` on the bucket. It deliberately does not give `roles/owner`.
+After this, **everyone (including Norah) can run every other script themselves.**
+
+**2. Anyone, once:** create the instance (it skips anything that already exists).
+
+```bash
 bash Scripts/deploy/create_cloudsql.sh            # prompts for root password; prints public IP
 ```
 
-`grant_team_access.sh` gives `roles/cloudsql.admin` and `roles/browser` on the project and
-`roles/storage.objectViewer` on the bucket. It deliberately does not give `roles/owner`.
-
-**2. Each teammate, on their own machine, after the grant:**
+**3. Each teammate, on their own machine:**
 
 ```bash
 gcloud auth login                                  # the same Google account the owner granted
@@ -35,7 +41,10 @@ bash Scripts/deploy/authorize_ip.sh add-me         # authorizes your current pub
 bash Scripts/deploy/add_db_user.sh <username>      # you type your own password
 ```
 
-Only the owner runs `create_cloudsql.sh` (it enables an API, which needs owner rights).
+| Script | Who can run it |
+|---|---|
+| `grant_team_access.sh` | Owner only (changing IAM needs owner rights) |
+| `create_cloudsql.sh`, `authorize_ip.sh`, `add_db_user.sh`, `teardown_cloudsql.sh` | Anyone granted in step 1 |
 
 `authorize_ip.sh` merges into the existing list. Do not use
 `gcloud sql instances patch --authorized-networks` by hand: it replaces the whole
@@ -44,7 +53,7 @@ same moment, one change can overwrite the other; run `authorize_ip.sh list` afte
 
 ## Connecting with MySQL Workbench (each teammate)
 
-1. Your IP must be authorized (step 2 above). If it changes (new Wi-Fi, campus vs.
+1. Your IP must be authorized (step 3 above). If it changes (new Wi-Fi, campus vs.
    home), run `authorize_ip.sh add-me` again.
 2. New connection: Hostname = instance public IP (shared privately), Port = 3306,
    Username = your own user, Default Schema = `ev_oltp`.
@@ -61,5 +70,5 @@ bash Scripts/deploy/teardown_cloudsql.sh          # asks you to type the instanc
 ```
 
 This deletes the instance and all data. The DDL is in `Scripts/sql/` and the raw data
-is in GCS, so it can be rebuilt. Then remove teammates' roles:
+is in GCS, so it can be rebuilt. Then the owner removes teammates' roles:
 `bash Scripts/deploy/grant_team_access.sh revoke <emails>`.
