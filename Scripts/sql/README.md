@@ -1,0 +1,40 @@
+# OLTP SQL (MySQL 8.4)
+
+Implements the OLTP EER diagram (`Docs/erd.png`) and loads Part A's clean CSVs from
+`gs://cnde-ev-raw-group3/clean/<YYYY-MM-DD>/`. Tested end to end on MySQL 8 in strict
+mode with GTID enforcement (Cloud SQL's settings), using CSVs produced by
+`Scripts/common/build_clean.py`.
+
+| File | What it does | Run it |
+|---|---|---|
+| `01_ddl.sql` | 18 tables in `ev_oltp`: PK, FK, UNIQUE, NOT NULL, CHECK | First time, or to rebuild (drops data) |
+| `02_staging.sql` | `ev_stage`: text landing tables + `assert_true` procedure | Before every import (empties staging) |
+| `../load/import_clean_from_gcs.sh` | `gcloud sql import csv` of 19 files into `ev_stage` | Cloud Shell, after 02 |
+| `03_load.sql` | Header check, code to key mapping, typed upserts, load report | After the import |
+| `04_assertions.sql` | Integrity (error) and data-quality (warn) checks | After 03; also in CI |
+
+## Load the shared Cloud SQL database
+
+1. Workbench: open and run `01_ddl.sql` (first time only), then `02_staging.sql`.
+2. Cloud Shell, repo root: `bash Scripts/load/import_clean_from_gcs.sh 2026-11-26`
+3. Workbench: run `03_load.sql`. Check the header grid (all `OK`), the unmapped-codes grid
+   (empty), and the load report (`staged_rows` = `oltp_rows`).
+4. Workbench: run `04_assertions.sql`. Error rows must all be `PASS`; warn rows are facts
+   to explain in the deck.
+
+`03_load.sql` is one transaction and stops with a readable error if a CSV's columns moved,
+a code has no lookup row, or the import was skipped. In Workbench, run `ROLLBACK;` after a
+failure. Re-running 02 → import → 03 changes nothing (idempotent upserts; ids stay stable).
+
+## Design notes
+
+- **Why staging.** `gcloud sql import csv` loads by column position, keeps the header row,
+  and turns empty fields into `''`. Text staging plus an explicit header check makes a
+  silent column shift impossible, and `NULLIF(x, '')` restores NULLs.
+- **Codes vs. ids.** CSVs carry codes (`E`, `public`, `L2`, `RES`); `ev_oltp` uses integer
+  surrogate keys, mapped in 03 by joining on each lookup's UNIQUE code. Network ids are
+  re-derived from `network_code` because cleaning renumbers them on every run.
+- **Dates.** `STR_TO_DATE`, not `CAST(NULLIF(x, '') AS DATE)`: MySQL evaluates the latter
+  in an integer context and returns NULL for valid dates.
+- **Not deleted on reload.** Upserts never remove rows that vanished from a newer
+  snapshot; for a clean rebuild, run `01_ddl.sql` first.
