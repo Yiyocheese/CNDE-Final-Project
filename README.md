@@ -88,7 +88,7 @@ Video link: see [`Video/link.md`](Video/link.md) (*TBD*, 12/9).
 
 ## AI usage disclosure
 
-We used generative AI (Claude) as an assistant for parts of this project. What it helped with, and who verified it, is logged in [`AI_USAGE.md`](AI_USAGE.md). The team is responsible for the correctness of everything submitted.
+We used generative AI (Claude and ChatGPT) as assistants for parts of this project. What it helped with, and who verified it, is logged in [`AI_USAGE.md`](AI_USAGE.md). The team is responsible for the correctness of everything submitted.
 
 ## References
 
